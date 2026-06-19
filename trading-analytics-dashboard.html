@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Trading Analytics Dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#f4f6f9;color:#1a1a2e;min-height:100vh;padding:2rem}
+.app{max-width:960px;margin:0 auto}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px}
+.header-left{display:flex;align-items:center;gap:10px}
+.header h1{font-size:22px;font-weight:500}
+.badge{font-size:11px;padding:3px 10px;border-radius:999px;background:#d1fae5;color:#065f46}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters select{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #d1d5db;background:#fff;color:#1a1a2e;cursor:pointer}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.5rem}
+.metric{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:1rem;text-align:center}
+.metric .val{font-size:22px;font-weight:500;color:#1a1a2e}
+.metric .val.pos{color:#059669}
+.metric .val.neg{color:#dc2626}
+.metric .lbl{font-size:12px;color:#6b7280;margin-top:4px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:1.5rem}
+.chart-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:1.25rem}
+.chart-title{font-size:12px;font-weight:500;color:#6b7280;margin-bottom:1rem;text-transform:uppercase;letter-spacing:.05em}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;font-size:12px;color:#6b7280}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block;flex-shrink:0}
+.trades-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:1.25rem;margin-bottom:1.5rem}
+.trades-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.trades-title{font-size:12px;font-weight:500;color:#6b7280;text-transform:uppercase;letter-spacing:.05em}
+button{font-size:13px;padding:6px 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s;color:#1a1a2e}
+button:hover{background:#f9fafb}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+th{text-align:left;font-size:11px;font-weight:500;color:#9ca3af;padding:0 8px 8px;text-transform:uppercase;letter-spacing:.04em}
+td{padding:9px 8px;border-top:1px solid #f3f4f6;color:#1a1a2e;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;display:inline-block}
+.pill-buy{background:#eff6ff;color:#1e40af}
+.pill-sell{background:#fef3c7;color:#92400e}
+.pnl-pos{color:#059669;font-weight:500}
+.pnl-neg{color:#dc2626;font-weight:500}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:14px;padding:1.5rem;width:340px;border:1px solid #e5e7eb}
+.modal h2{font-size:15px;font-weight:500;margin-bottom:1rem}
+.field{margin-bottom:10px}
+.field label{font-size:12px;color:#6b7280;display:block;margin-bottom:4px}
+.field input,.field select{width:100%;font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid #d1d5db;background:#f9fafb;color:#1a1a2e}
+.field input:focus,.field select:focus{outline:none;border-color:#3b82f6;background:#fff}
+.modal-btns{display:flex;gap:8px;margin-top:1.25rem;justify-content:flex-end}
+.btn-primary{background:#1B3A5C;color:#fff;border-color:#1B3A5C;font-size:13px;padding:7px 18px;border-radius:8px;cursor:pointer}
+.btn-primary:hover{background:#0f2540}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-left">
+      <i class="ti ti-chart-candlestick" style="font-size:24px;color:#1B3A5C"></i>
+      <h1>Trading Analytics</h1>
+      <span class="badge" id="trade-count">20 trades</span>
+    </div>
+    <div class="filters">
+      <select id="filter-asset" onchange="applyFilter()">
+        <option value="all">All assets</option>
+        <option value="Forex">Forex</option>
+        <option value="Crypto">Crypto</option>
+        <option value="Stocks">Stocks</option>
+        <option value="Commodities">Commodities</option>
+      </select>
+      <select id="filter-result" onchange="applyFilter()">
+        <option value="all">All results</option>
+        <option value="win">Wins</option>
+        <option value="loss">Losses</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="metrics" id="metrics"></div>
+
+  <div class="charts">
+    <div class="chart-card">
+      <div class="chart-title">Cumulative P&L</div>
+      <div style="position:relative;height:200px">
+        <canvas id="pnlChart" role="img" aria-label="Line chart showing cumulative profit and loss over all trades">Cumulative P&L trend across all trades.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Asset class breakdown</div>
+      <div class="legend" id="donut-legend"></div>
+      <div style="position:relative;height:160px">
+        <canvas id="donutChart" role="img" aria-label="Donut chart showing trade count by asset class">Trade distribution by asset class.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">P&L per trade</div>
+      <div style="position:relative;height:200px">
+        <canvas id="barChart" role="img" aria-label="Bar chart showing profit or loss for each individual trade">Individual trade P&L results.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Win / loss rate</div>
+      <div class="legend" id="winloss-legend"></div>
+      <div style="position:relative;height:160px">
+        <canvas id="winlossChart" role="img" aria-label="Donut chart showing win rate versus loss rate">Win rate versus loss rate.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="trades-card">
+    <div class="trades-header">
+      <div class="trades-title">Trade log</div>
+      <button onclick="openModal()"><i class="ti ti-plus"></i> Add trade</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:18%">Pair</th>
+          <th style="width:12%">Type</th>
+          <th style="width:18%">Asset</th>
+          <th style="width:16%">Entry</th>
+          <th style="width:16%">Exit</th>
+          <th style="width:20%;text-align:right">P&L</th>
+        </tr>
+      </thead>
+      <tbody id="trade-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h2 id="modal-title">Log a trade</h2>
+    <div class="field"><label>Pair / Symbol</label><input id="m-pair" placeholder="e.g. EUR/USD"/></div>
+    <div class="field"><label>Type</label>
+      <select id="m-type"><option>Buy</option><option>Sell</option></select>
+    </div>
+    <div class="field"><label>Asset class</label>
+      <select id="m-asset"><option>Forex</option><option>Crypto</option><option>Stocks</option><option>Commodities</option></select>
+    </div>
+    <div class="field"><label>Entry price</label><input id="m-entry" type="number" step="any" placeholder="0.00"/></div>
+    <div class="field"><label>Exit price</label><input id="m-exit" type="number" step="any" placeholder="0.00"/></div>
+    <div class="field"><label>Lot size / Units</label><input id="m-lot" type="number" step="any" placeholder="1"/></div>
+    <div class="modal-btns">
+      <button onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="addTrade()">Add trade</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const COLORS={Forex:'#1B3A5C',Crypto:'#534AB7',Stocks:'#1D9E75',Commodities:'#BA7517',win:'#1D9E75',loss:'#E24B4A'};
+
+let trades=[
+  {pair:'EUR/USD',type:'Buy',asset:'Forex',entry:1.0850,exit:1.0920,lot:10000},
+  {pair:'BTC/USD',type:'Buy',asset:'Crypto',entry:42000,exit:45500,lot:0.1},
+  {pair:'AAPL',type:'Buy',asset:'Stocks',entry:182,exit:178,lot:5},
+  {pair:'GBP/USD',type:'Sell',asset:'Forex',entry:1.2700,exit:1.2640,lot:10000},
+  {pair:'ETH/USD',type:'Buy',asset:'Crypto',entry:2200,exit:2450,lot:1},
+  {pair:'XAU/USD',type:'Buy',asset:'Commodities',entry:1980,exit:2010,lot:1},
+  {pair:'USD/JPY',type:'Sell',asset:'Forex',entry:148.5,exit:147.2,lot:10000},
+  {pair:'TSLA',type:'Buy',asset:'Stocks',entry:240,exit:255,lot:3},
+  {pair:'SOL/USD',type:'Buy',asset:'Crypto',entry:98,exit:85,lot:10},
+  {pair:'EUR/GBP',type:'Sell',asset:'Forex',entry:0.8580,exit:0.8520,lot:10000},
+  {pair:'MSFT',type:'Buy',asset:'Stocks',entry:378,exit:392,lot:2},
+  {pair:'XAG/USD',type:'Buy',asset:'Commodities',entry:23.5,exit:25.1,lot:50},
+  {pair:'ADA/USD',type:'Buy',asset:'Crypto',entry:0.52,exit:0.48,lot:500},
+  {pair:'USD/CAD',type:'Buy',asset:'Forex',entry:1.3560,exit:1.3490,lot:10000},
+  {pair:'NVDA',type:'Buy',asset:'Stocks',entry:620,exit:685,lot:2},
+  {pair:'BNB/USD',type:'Sell',asset:'Crypto',entry:310,exit:295,lot:2},
+  {pair:'WTI/OIL',type:'Buy',asset:'Commodities',entry:78.5,exit:81.2,lot:10},
+  {pair:'GBP/JPY',type:'Buy',asset:'Forex',entry:188.2,exit:189.8,lot:10000},
+  {pair:'AMZN',type:'Buy',asset:'Stocks',entry:175,exit:168,lot:4},
+  {pair:'XRP/USD',type:'Buy',asset:'Crypto',entry:0.61,exit:0.74,lot:1000},
+];
+
+let filtered=[...trades];
+let pnlChart,donutChart,barChart,winlossChart;
+
+function calcPnl(t){
+  const diff=t.type==='Buy'?t.exit-t.entry:t.entry-t.exit;
+  return parseFloat((diff*t.lot).toFixed(2));
+}
+
+function applyFilter(){
+  const asset=document.getElementById('filter-asset').value;
+  const result=document.getElementById('filter-result').value;
+  filtered=trades.filter(t=>{
+    const pnl=calcPnl(t);
+    return (asset==='all'||t.asset===asset)&&(result==='all'||(result==='win'&&pnl>=0)||(result==='loss'&&pnl<0));
+  });
+  renderAll();
+}
+
+function renderMetrics(){
+  const pnls=filtered.map(calcPnl);
+  const total=pnls.reduce((a,b)=>a+b,0);
+  const wins=pnls.filter(p=>p>=0).length;
+  const winRate=filtered.length?Math.round(wins/filtered.length*100):0;
+  const best=pnls.length?Math.max(...pnls):0;
+  const worst=pnls.length?Math.min(...pnls):0;
+  const avg=pnls.length?total/pnls.length:0;
+  document.getElementById('metrics').innerHTML=`
+    <div class="metric"><div class="val ${total>=0?'pos':'neg'}">${total>=0?'+':''}$${Math.abs(total).toLocaleString()}</div><div class="lbl">Total P&L</div></div>
+    <div class="metric"><div class="val">${winRate}%</div><div class="lbl">Win rate</div></div>
+    <div class="metric"><div class="val">${filtered.length}</div><div class="lbl">Trades</div></div>
+    <div class="metric"><div class="val pos">+$${best.toLocaleString()}</div><div class="lbl">Best trade</div></div>
+    <div class="metric"><div class="val neg">-$${Math.abs(worst).toLocaleString()}</div><div class="lbl">Worst trade</div></div>
+    <div class="metric"><div class="val ${avg>=0?'pos':'neg'}">${avg>=0?'+':''}$${Math.abs(avg).toFixed(0)}</div><div class="lbl">Avg P&L</div></div>`;
+}
+
+function renderTable(){
+  document.getElementById('trade-tbody').innerHTML=filtered.map(t=>{
+    const pnl=calcPnl(t);
+    return`<tr>
+      <td><strong>${t.pair}</strong></td>
+      <td><span class="pill pill-${t.type.toLowerCase()}">${t.type}</span></td>
+      <td>${t.asset}</td>
+      <td>${t.entry}</td>
+      <td>${t.exit}</td>
+      <td style="text-align:right" class="${pnl>=0?'pnl-pos':'pnl-neg'}">${pnl>=0?'+':''}$${Math.abs(pnl).toLocaleString()}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderCharts(){
+  const pnls=filtered.map(calcPnl);
+  const cumulative=pnls.reduce((acc,v,i)=>{acc.push(+(((acc[i-1]||0)+v).toFixed(2)));return acc;},[]);
+  const labels=filtered.map((_,i)=>'T'+(i+1));
+  const gridColor='rgba(0,0,0,0.06)';
+  const textColor='#9ca3af';
+
+  if(pnlChart)pnlChart.destroy();
+  pnlChart=new Chart(document.getElementById('pnlChart'),{
+    type:'line',
+    data:{labels,datasets:[{label:'Cumulative P&L',data:cumulative,borderColor:'#1B3A5C',backgroundColor:'rgba(27,58,92,0.08)',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#1B3A5C'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:textColor,font:{size:11}},grid:{color:gridColor}},y:{ticks:{color:textColor,font:{size:11},callback:v=>'$'+Number(v).toLocaleString()},grid:{color:gridColor}}}}
+  });
+
+  const assets=['Forex','Crypto','Stocks','Commodities'];
+  const assetCounts=assets.map(a=>filtered.filter(t=>t.asset===a).length);
+  const assetColors=assets.map(a=>COLORS[a]);
+  document.getElementById('donut-legend').innerHTML=assets.map((a,i)=>`<span><i style="background:${assetColors[i]}"></i>${a} ${assetCounts[i]}</span>`).join('');
+  if(donutChart)donutChart.destroy();
+  donutChart=new Chart(document.getElementById('donutChart'),{
+    type:'doughnut',
+    data:{labels:assets,datasets:[{data:assetCounts,backgroundColor:assetColors,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false}}}
+  });
+
+  if(barChart)barChart.destroy();
+  barChart=new Chart(document.getElementById('barChart'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'P&L',data:pnls,backgroundColor:pnls.map(v=>v>=0?'rgba(29,158,117,0.75)':'rgba(226,75,74,0.75)'),borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:textColor,font:{size:10},maxRotation:0},grid:{display:false}},y:{ticks:{color:textColor,font:{size:11},callback:v=>'$'+Number(v).toLocaleString()},grid:{color:gridColor}}}}
+  });
+
+  const wins=pnls.filter(p=>p>=0).length;
+  const losses=pnls.filter(p=>p<0).length;
+  const winRate=filtered.length?Math.round(wins/filtered.length*100):0;
+  document.getElementById('winloss-legend').innerHTML=`<span><i style="background:${COLORS.win}"></i>Wins ${wins} (${winRate}%)</span><span><i style="background:${COLORS.loss}"></i>Losses ${losses} (${100-winRate}%)</span>`;
+  if(winlossChart)winlossChart.destroy();
+  winlossChart=new Chart(document.getElementById('winlossChart'),{
+    type:'doughnut',
+    data:{labels:['Wins','Losses'],datasets:[{data:[wins,losses],backgroundColor:[COLORS.win,COLORS.loss],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false}}}
+  });
+}
+
+function renderAll(){renderMetrics();renderTable();renderCharts();document.getElementById('trade-count').textContent=trades.length+' trades';}
+
+function openModal(){document.getElementById('modal-bg').classList.add('open');}
+function closeModal(){document.getElementById('modal-bg').classList.remove('open');}
+
+function addTrade(){
+  const pair=document.getElementById('m-pair').value.trim();
+  const type=document.getElementById('m-type').value;
+  const asset=document.getElementById('m-asset').value;
+  const entry=parseFloat(document.getElementById('m-entry').value);
+  const exit=parseFloat(document.getElementById('m-exit').value);
+  const lot=parseFloat(document.getElementById('m-lot').value)||1;
+  if(!pair||isNaN(entry)||isNaN(exit)){alert('Please fill in all required fields.');return;}
+  trades.push({pair,type,asset,entry,exit,lot});
+  filtered=[...trades];
+  document.getElementById('filter-asset').value='all';
+  document.getElementById('filter-result').value='all';
+  closeModal();
+  ['m-pair','m-entry','m-exit','m-lot'].forEach(id=>document.getElementById(id).value='');
+  renderAll();
+}
+
+document.getElementById('modal-bg').addEventListener('click',function(e){if(e.target===this)closeModal();});
+renderAll();
+</script>
+</body>
+</html>
